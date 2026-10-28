@@ -17,15 +17,17 @@ import (
 )
 
 var (
-	proxyProto bool
-	useSyslog  bool
-	address    = ":8000"
+	proxyProto   bool
+	useSyslog    bool
+	address      = ":8000"
+	notFoundFile string
 )
 
 func init() {
 	flag.BoolVar(&proxyProto, "proxy-proto", proxyProto, "enable HAProxy protocol")
 	flag.BoolVar(&useSyslog, "syslog", proxyProto, "log to syslog instead of stderr")
 	flag.StringVar(&address, "address", address, "address to listen to")
+	flag.StringVar(&notFoundFile, "not-found-path", notFoundFile, "path to use when a 404 is returned is not found")
 }
 
 func main() {
@@ -50,6 +52,10 @@ func main() {
 		context.Background(), os.Kill, os.Interrupt, syscall.SIGTERM,
 	)
 	defer cancel()
+	err = os.Chdir(path)
+	if err != nil {
+		critical(err)
+	}
 	r, err := os.OpenRoot(path)
 	if err != nil {
 		critical(err)
@@ -68,10 +74,11 @@ func main() {
 	errc := make(chan error)
 	go func() {
 		errc <- http.Serve(l, &FileServer{
-			root:  r,
-			cache: make(map[string]*cachedContent),
-			log:   lg,
-			max:   5,
+			root:         r,
+			cache:        make(map[string]*cachedContent),
+			log:          lg,
+			max:          5,
+			notFoundFile: notFoundFile,
 		})
 	}()
 	lg.Println("started")

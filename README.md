@@ -17,6 +17,8 @@ Usage of static-httpd:
         enable HAProxy protocol
   -syslog
         log to syslog instead of stderr
+  -not-found-path
+        path to use when a 404 is returned is not found
 
 $ static-httpd -address :80 /var/www/
 ```
