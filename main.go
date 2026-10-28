@@ -67,7 +67,12 @@ func main() {
 	}
 	errc := make(chan error)
 	go func() {
-		errc <- http.Serve(l, http.FileServerFS(r.FS()))
+		errc <- http.Serve(l, &FileServer{
+			root:  r,
+			cache: make(map[string]*cachedContent),
+			log:   lg,
+			max:   5,
+		})
 	}()
 	lg.Println("started")
 	select {
