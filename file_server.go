@@ -15,15 +15,15 @@ type cachedContent struct {
 	content []byte
 	typ     string
 	last    time.Time
+	ttl     time.Time
 }
 
 type FileServer struct {
-	root         *os.Root
-	log          *log.Logger
-	mu           sync.RWMutex
-	max          uint
-	notFoundFile string
-	cache        map[string]*cachedContent
+	root  *os.Root
+	log   *log.Logger
+	mu    sync.RWMutex
+	max   uint
+	cache map[string]*cachedContent
 }
 
 func (fs *FileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -34,18 +34,19 @@ func (fs *FileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fs.mu.RLock()
 	c, ok := fs.cache[p]
 	fs.mu.RUnlock()
-	if ok {
+	if ok && c.ttl.After(time.Now()) {
 		w.Header().Set("Content-Type", c.typ)
 		w.Write(c.content)
 		c.last = time.Now()
+		fs.log.Println("cached")
 		return
 	}
 	b, err := fs.root.ReadFile(p)
 	if errors.Is(err, os.ErrNotExist) {
 		w.WriteHeader(http.StatusNotFound)
-		if fs.notFoundFile != "" {
-			p = fs.notFoundFile
-			b, err = fs.root.ReadFile(fs.notFoundFile)
+		if notFoundFile != "" {
+			p = notFoundFile
+			b, err = fs.root.ReadFile(notFoundFile)
 		} else {
 			return
 		}
@@ -71,6 +72,18 @@ func (fs *FileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			content: b,
 			typ:     contentType,
 			last:    time.Now(),
+			ttl:     time.Now().Add(time.Duration(ttl) * time.Hour),
+		}
+		if len(fs.cache) > int(fs.max) {
+			var smallest *cachedContent
+			var path string
+			for k, v := range fs.cache {
+				if smallest == nil || smallest.last.After(v.last) {
+					smallest = v
+					path = k
+				}
+			}
+			delete(fs.cache, path)
 		}
 	}()
 }

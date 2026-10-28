@@ -18,7 +18,9 @@ Usage of static-httpd:
   -syslog
         log to syslog instead of stderr
   -not-found-path
-        path to use when a 404 is returned is not found
+        path to use when a 404 is returned is not found (default "")
+  -ttl uint
+        set the TTL of the cache in hours (default 24)
 
 $ static-httpd -address :80 /var/www/
 ```

@@ -21,6 +21,7 @@ var (
 	useSyslog    bool
 	address      = ":8000"
 	notFoundFile string
+	ttl          uint = 24
 )
 
 func init() {
@@ -28,6 +29,7 @@ func init() {
 	flag.BoolVar(&useSyslog, "syslog", proxyProto, "log to syslog instead of stderr")
 	flag.StringVar(&address, "address", address, "address to listen to")
 	flag.StringVar(&notFoundFile, "not-found-path", notFoundFile, "path to use when a 404 is returned is not found")
+	flag.UintVar(&ttl, "ttl", ttl, "set the TTL of the cache in hours")
 }
 
 func main() {
@@ -74,11 +76,10 @@ func main() {
 	errc := make(chan error)
 	go func() {
 		errc <- http.Serve(l, &FileServer{
-			root:         r,
-			cache:        make(map[string]*cachedContent),
-			log:          lg,
-			max:          5,
-			notFoundFile: notFoundFile,
+			root:  r,
+			cache: make(map[string]*cachedContent),
+			log:   lg,
+			max:   5,
 		})
 	}()
 	lg.Println("started")
