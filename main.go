@@ -50,6 +50,10 @@ func main() {
 		context.Background(), os.Kill, os.Interrupt, syscall.SIGTERM,
 	)
 	defer cancel()
+	r, err := os.OpenRoot(path)
+	if err != nil {
+		critical(err)
+	}
 	network := "tcp"
 	if strings.HasPrefix(address, "/") {
 		network = "unix"
@@ -63,7 +67,7 @@ func main() {
 	}
 	errc := make(chan error)
 	go func() {
-		errc <- http.Serve(l, http.FileServer(http.Dir(path)))
+		errc <- http.Serve(l, http.FileServerFS(r.FS()))
 	}()
 	lg.Println("started")
 	select {
