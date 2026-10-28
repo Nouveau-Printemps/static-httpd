@@ -7,7 +7,7 @@ Simple daemon that creates a performant static file server.
 ```shell
 $ static-httpd
 Invalid usage.
-static-httpd [-proxy-proto] [-address <address>] <path>
+static-httpd [-syslog] [-proxy-proto] [-address <address>] <path>
 
 $ static-httpd -h
 Usage of static-httpd:
@@ -15,6 +15,8 @@ Usage of static-httpd:
         address to listen to (default ":8000")
   -proxy-proto
         enable HAProxy protocol
+  -syslog
+        log to syslog instead of stderr
 
 $ static-httpd -address :80 /var/www/
 ```

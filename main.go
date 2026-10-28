@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
+	"log"
+	"log/syslog"
 	"net"
 	"net/http"
 	"os"
@@ -15,11 +18,13 @@ import (
 
 var (
 	proxyProto bool
+	useSyslog  bool
 	address    = ":8000"
 )
 
 func init() {
 	flag.BoolVar(&proxyProto, "proxy-proto", proxyProto, "enable HAProxy protocol")
+	flag.BoolVar(&useSyslog, "syslog", proxyProto, "log to syslog instead of stderr")
 	flag.StringVar(&address, "address", address, "address to listen to")
 }
 
@@ -28,10 +33,19 @@ func main() {
 	args := flag.Args()
 	if len(args) != 1 {
 		println("Invalid usage.")
-		println("static-httpd [-proxy-proto] [-address <address>] <path>")
+		println("static-httpd [-syslog] [-proxy-proto] [-address <address>] <path>")
 		os.Exit(1)
 	}
+	var err error
+	lg := log.Default()
+	if useSyslog {
+		lg, err = syslog.NewLogger(syslog.LOG_USER|syslog.LOG_INFO, 0)
+		if err != nil {
+			critical(err)
+		}
+	}
 	path := args[0]
+	lg.Println("starting...")
 	ctx, cancel := signal.NotifyContext(
 		context.Background(), os.Kill, os.Interrupt, syscall.SIGTERM,
 	)
@@ -42,7 +56,7 @@ func main() {
 	}
 	l, err := new(net.ListenConfig).Listen(ctx, network, address)
 	if err != nil {
-		panic(err)
+		critical(err)
 	}
 	if proxyProto {
 		l = &proxyproto.Listener{Listener: l}
@@ -51,9 +65,24 @@ func main() {
 	go func() {
 		errc <- http.Serve(l, http.FileServer(http.Dir(path)))
 	}()
+	lg.Println("started")
 	select {
 	case <-ctx.Done():
 	case err = <-errc:
+		critical(err)
+	}
+	lg.Println("stopped")
+}
+
+func critical(err error) {
+	if !useSyslog {
 		panic(err)
 	}
+	w, e := syslog.New(syslog.LOG_USER, "static-httpd")
+	if e != nil {
+		panic(errors.Join(err, e))
+	}
+	w.Crit(err.Error())
+	w.Close()
+	os.Exit(2)
 }
