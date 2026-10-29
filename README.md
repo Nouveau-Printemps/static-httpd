@@ -24,3 +24,8 @@ Usage of static-httpd:
 
 $ static-httpd -address :80 /var/www/
 ```
+
+## Security
+
+An attacker cannot escape the root directory even if there is a symlink pointing outside of it, thanks to Go's
+`os.Root`.
