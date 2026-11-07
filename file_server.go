@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"log"
 	"mime"
 	"net/http"
@@ -42,7 +41,7 @@ func (fs *FileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, err := fs.root.ReadFile(p)
-	if errors.Is(err, os.ErrNotExist) {
+	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
 		if notFoundFile != "" {
 			p = notFoundFile
@@ -50,11 +49,6 @@ func (fs *FileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			return
 		}
-	}
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		fs.log.Println("path", p, "error", err.Error())
-		return
 	}
 	i := strings.LastIndex(p, ".")
 	var contentType string
