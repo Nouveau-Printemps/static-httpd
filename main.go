@@ -70,6 +70,7 @@ func main() {
 	if err != nil {
 		critical(err)
 	}
+	defer l.Close()
 	if proxyProto {
 		l = &proxyproto.Listener{Listener: l}
 	}
